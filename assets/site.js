@@ -205,6 +205,33 @@
       payload['Source Page'] = window.location.href;
       Object.keys(other).forEach(function(k){ payload[k] = other[k]; });
 
+      // A copy into this business's Enquiries in their Rankify dashboard, as well
+      // as the email: every answer, what it was about, and the page it came from.
+      // Never in the way: the email decides what the visitor sees.
+      try {
+        var rkName = '', rkEmail = '', rkPhone = '', rkDetails = [];
+        Object.keys(payload).forEach(function(k){
+          var v = String(payload[k] || '').trim();
+          if(!v || /^(access_key|cc|subject|replyto|email|Service|Source Page)$/.test(k)) return;
+          if(/name/i.test(k) && !rkName){ rkName = v; return; }
+          if(/email/i.test(k) && !rkEmail){ rkEmail = v; return; }
+          if(/phone|mobile/i.test(k) && !rkPhone){ rkPhone = v; return; }
+          if(rkDetails.length < 150) rkDetails.push({ label: k.slice(0, 200), value: v.slice(0, 4000) });
+        });
+        fetch('https://app.rankify.com.au/api/public/sites/2db0e9a0-4e49-447c-9f71-e115826da0ba/enquiries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: (rkName || rkEmail || rkPhone || 'Website visitor').slice(0, 120),
+            email: (rkEmail || userEmail || '').slice(0, 200) || null,
+            phone: rkPhone.slice(0, 60) || null,
+            item: String(ctx).slice(0, 140),
+            page: window.location.href.slice(0, 500),
+            details: rkDetails
+          })
+        }).catch(function(){});
+      } catch(e){}
+
       var btn = submitBtn();
       var origText = btn ? btn.textContent : '';
       if(btn){ btn.disabled = true; btn.textContent = 'Sending…'; btn.style.opacity = '.7'; }
